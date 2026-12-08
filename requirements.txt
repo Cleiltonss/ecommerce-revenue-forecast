@@ -1,0 +1,16 @@
+# Etapas 0–3: dados
+pandas>=2.2
+pyarrow>=16
+python-dotenv>=1.0
+psycopg[binary]>=3.1
+matplotlib>=3.8
+ipykernel>=6.29
+# Etapas 4–7: modelos e avaliação
+scikit-learn>=1.5
+statsmodels>=0.14
+xgboost>=2.1
+lightgbm>=4.5
+catboost>=1.2
+shap>=0.46
+# Deep learning (Stacked LSTM) — instalar só na etapa da LSTM:
+# tensorflow>=2.17

@@ -1,0 +1,35 @@
+# ── Dado real: NUNCA versionar ──
+data/**
+!data/**/
+!data/**/.gitkeep
+reports/**
+!reports/.gitkeep
+
+# ── Estudo / contexto interno ──
+_estudo/
+
+# ── Segredos e config local (IDs de cliente, credenciais) ──
+.env
+.env.*
+!.env.example
+.forbidden-patterns
+
+# ── Artefatos de modelo (podem memorizar dado real) ──
+*.pkl
+*.joblib
+*.keras
+*.h5
+*.cbm
+models/
+
+# ── Notebooks: saídas podem conter dado; só versionar notebooks limpos de synthetic ──
+.ipynb_checkpoints/
+
+# ── Python ──
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+
+# ── Código que conversa com a fonte interna (warehouse) ──
+private/

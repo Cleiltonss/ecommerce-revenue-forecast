@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Pre-commit safeguard: barra qualquer commit que possa levar dado/contexto de cliente pro git.
+# Instalar (só quando formos dar git init): cp tools/hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+set -euo pipefail
+
+fail() { echo "❌ pre-commit bloqueado: $1" >&2; exit 1; }
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -z "$staged" ] && exit 0
+
+# 1) Caminhos proibidos
+while IFS= read -r f; do
+  case "$f" in
+    data/*/.gitkeep|reports/.gitkeep) ;;                 # pastas vazias podem
+    data/*|reports/*|_estudo/*|models/*|private/*) fail "arquivo em pasta privada: $f" ;;
+    .env|.env.*) [ "$f" = ".env.example" ] || fail "arquivo de ambiente: $f" ;;
+    .forbidden-patterns) fail "lista de padrões proibidos não pode ser versionada" ;;
+    *.pkl|*.joblib|*.keras|*.h5|*.cbm) fail "artefato de modelo (pode memorizar dado real): $f" ;;
+  esac
+  # 2) Dado tabular só dentro de synthetic/
+  case "$f" in
+    *.csv|*.parquet|*.xlsx|*.json|*.feather)
+      case "$f" in synthetic/*) ;; *) fail "arquivo de dado fora de synthetic/: $f" ;; esac ;;
+  esac
+done <<< "$staged"
+
+# O próprio hook e o script de limpeza citam o marcador; ficam fora da checagem de conteúdo.
+diff_added=$(git diff --cached -U0 -- . ':(exclude)tools/hooks/pre-commit' ':(exclude)tools/strip_study_comments.py' | grep -E '^\+[^+]' || true)
+
+# 3) Comentários de estudo (marcador 🎓) não sobem
+if echo "$diff_added" | grep -q '🎓'; then
+  fail "há comentários de estudo (🎓) no diff. Rode tools/strip_study_comments.py antes."
+fi
+
+# 4) Padrões proibidos (nomes/IDs de cliente, termos internos) — lista local, fora do git
+if [ -f .forbidden-patterns ]; then
+  while IFS= read -r pat; do
+    [ -z "$pat" ] && continue
+    case "$pat" in \#*) continue ;; esac
+    if echo "$diff_added" | grep -qiF -- "$pat"; then
+      fail "conteúdo proibido encontrado no diff (padrão da .forbidden-patterns)"
+    fi
+  done < .forbidden-patterns
+else
+  fail ".forbidden-patterns não existe — crie a lista antes de commitar"
+fi
+
+echo "✅ pre-commit: nenhum dado ou contexto de cliente no commit"
