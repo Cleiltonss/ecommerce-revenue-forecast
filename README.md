@@ -10,7 +10,7 @@ fechamento previsto = receita realizada até ontem + Σ previsão de cada dia qu
 
 Ou seja, quanto mais o mês avança, mais a previsão se apoia no que já aconteceu e menos no modelo.
 
-> 🚧 **Projeto em construção.** A estrutura e o ambiente estão prontos; as etapas do pipeline estão sendo implementadas (veja o [roadmap](#-roadmap)).
+> 🚧 **Projeto em construção.** Estrutura, ambiente e ingestão prontos; a limpeza está em andamento (veja o [roadmap](#-roadmap)).
 
 > 🔒 **Este repositório contém apenas dados sintéticos**, gerados aleatoriamente. Nenhum dado real de loja, cliente ou pedido é versionado aqui.
 
@@ -70,6 +70,25 @@ O artigo compara modelos de árvore e deep learning para prever receita diária 
                     imutável      tipado           sem leakage        + tuning    + ablação
 ```
 
+### Etapa 2: limpeza (`src/forecast/limpeza.py`)
+
+A limpeza deixa o dado **verdadeiro**, sem criar informação nova. O ponto central é que o mesmo valor faltante pode significar coisas diferentes:
+
+| Situação | Significado | Tratamento |
+|---|---|---|
+| Antes do primeiro pedido registrado | a loja ainda não operava | corta o início da série |
+| Dia sem pedido depois do início | venda zero de verdade | `0` |
+| Mídia antes do primeiro gasto registrado | a fonte não cobria o período | fica `NaN` + flag `midia_coberta` |
+| Mídia depois disso | não houve investimento naquele dia | `0` |
+
+Outras decisões:
+
+- **Calendário contínuo:** a agregação diária não gera linha para dia sem movimento; a série é reindexada dia a dia antes de qualquer tratamento (pré-requisito para lags por calendário).
+- **Ordem importa:** o início da série é encontrado *antes* do `fillna`, porque depois dele "não existia" e "vendeu zero" ficam indistinguíveis.
+- **Outliers são marcados, não removidos:** um pico pode ser um evento real (campanha, lançamento). A regra é causal: compara o dia com a mediana dos 28 dias **anteriores**, sem olhar o futuro.
+- **Contratos de entrada e saída:** `validar_raw` e `validar_interim` param o pipeline com mensagem clara se a fonte mudar de formato (colunas, tipos, duplicados, negativos, buracos no calendário).
+- **Função pura e linhagem:** `limpar(df)` não lê nem grava arquivo; o resultado em `data/interim` leva a data do snapshot cru de origem no nome.
+
 ---
 
 ## 🗂️ Estrutura
@@ -118,8 +137,8 @@ cp .env.example .env
 ## 🗺️ Roadmap
 
 - [x] **Etapa 0** — Estrutura, ambiente e proteção de dados
-- [ ] **Etapa 1** — Ingestão: fonte → `data/raw` (Parquet, idempotente)
-- [ ] **Etapa 2** — Limpeza: tipos, fuso, dias sem venda, outliers
+- [x] **Etapa 1** — Ingestão: fonte → `data/raw` (Parquet, agregado por dia, idempotente; o conector da fonte real é local e não é versionado)
+- [ ] **Etapa 2** — Limpeza: calendário contínuo, zero × desconhecido, outliers marcados, contratos de dados *(em andamento: leitura e validação de entrada prontas)*
 - [ ] **Etapa 3** — Features: lags, médias móveis, calendário, datas comerciais
 - [ ] **Etapa 4** — Validação walk-forward
 - [ ] **Etapa 5** — Modelos: baselines, SARIMA, árvores, Stacked LSTM
