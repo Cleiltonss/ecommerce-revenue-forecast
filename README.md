@@ -10,7 +10,7 @@ fechamento previsto = receita realizada até ontem + Σ previsão de cada dia qu
 
 Ou seja, quanto mais o mês avança, mais a previsão se apoia no que já aconteceu e menos no modelo.
 
-> 🚧 **Projeto em construção.** Estrutura, ambiente e ingestão prontos; a limpeza está em andamento (veja o [roadmap](#-roadmap)).
+> 🚧 **Projeto em construção.** Estrutura, ingestão e limpeza prontas; features e modelos em andamento (veja o [roadmap](#-roadmap)).
 
 > 🔒 **Este repositório contém apenas dados sintéticos**, gerados aleatoriamente. Nenhum dado real de loja, cliente ou pedido é versionado aqui.
 
@@ -89,6 +89,10 @@ Outras decisões:
 - **Contratos de entrada e saída:** `validar_raw` e `validar_interim` param o pipeline com mensagem clara se a fonte mudar de formato (colunas, tipos, duplicados, negativos, buracos no calendário).
 - **Função pura e linhagem:** `limpar(df)` não lê nem grava arquivo; o resultado em `data/interim` leva a data do snapshot cru de origem no nome.
 
+Para rodar: `.venv/bin/python src/forecast/limpeza.py`. No fim ele imprime um resumo por loja (período, dias com venda zero, dias marcados como evento e dias sem cobertura de mídia).
+
+**Primeiro achado:** na loja mais nova, a maioria dos dias marcados como evento caiu nas primeiras semanas de operação. Com a loja vendendo quase nada, a mediana dos 28 dias anteriores fica perto de zero e qualquer venda passa do limite. Ou seja, a regra de outlier está detectando a **fase de lançamento**, que tem um comportamento diferente do regime normal. Isso vira uma hipótese a testar na modelagem: treinar com e sem esse primeiro período.
+
 ---
 
 ## 🗂️ Estrutura
@@ -138,7 +142,7 @@ cp .env.example .env
 
 - [x] **Etapa 0** — Estrutura, ambiente e proteção de dados
 - [x] **Etapa 1** — Ingestão: fonte → `data/raw` (Parquet, agregado por dia, idempotente; o conector da fonte real é local e não é versionado)
-- [ ] **Etapa 2** — Limpeza: calendário contínuo, zero × desconhecido, outliers marcados, contratos de dados *(em andamento: leitura e validação de entrada prontas)*
+- [x] **Etapa 2** — Limpeza: calendário contínuo, zero × desconhecido, outliers marcados, contratos de dados
 - [ ] **Etapa 3** — Features: lags, médias móveis, calendário, datas comerciais
 - [ ] **Etapa 4** — Validação walk-forward
 - [ ] **Etapa 5** — Modelos: baselines, SARIMA, árvores, Stacked LSTM
