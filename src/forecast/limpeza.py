@@ -88,7 +88,7 @@ def cortar_inicio(g):
     tem_venda = g['receita_aprovada'].notna()
     t0 = g.loc[tem_venda, 'data'].min()
 
-    g = g[g['data'] >= t0]
+    g = g[g['data'] >= t0] # Armazena true ou false em cada linha que é >= t0 => pega só as linhas de True
     g = g.reset_index(drop=True)
     return g
 
@@ -98,7 +98,7 @@ def preencher_vendas(g):
     Depois do t0, dia sem registro de venda e venda zero mesmo.
     Retorna: DataFrame do cliente sem NaN nas colunas de venda.
     """
-    g = g.copy()
+    g = g.copy() # evita de fazer mudanças no df original:  SettingWithCopyWarning
     g[COLS_VENDAS] = g[COLS_VENDAS].fillna(0)
     return g
 
@@ -106,19 +106,21 @@ def preencher_vendas(g):
 def tratar_midia(g):
     """
     Separa os dois significados de NaN na midia:
-    - antes do primeiro gasto registrado a fonte nao cobria, entao continua NaN
+    - antes do primeiro gasto maior que zero a fonte nao cobria, entao continua NaN
     - depois disso, NaN quer dizer que nao gastou naquele dia, entao vira 0
     Cria a coluna midia_coberta (True a partir do primeiro gasto).
     Retorna: DataFrame do cliente com a midia tratada.
     """
     g = g.copy()
 
-    tem_midia = g['midia_total'].notna()
-    inicio_midia = g.loc[tem_midia, 'data'].min()
-    g['midia_coberta'] = g['data'] >= inicio_midia
+    # gasto 0 nao serve como inicio: a integracao pode estar ligada sem os dados chegarem
+    # (uma das lojas tinha 24 dias seguidos de gasto 0 logo no comeco, vendendo normal)
+    tem_gasto = g['midia_total'] > 0
+    inicio_midia = g.loc[tem_gasto, 'data'].min()
+    g['midia_coberta'] = g['data'] >= inicio_midia # guarda nessa coluna nova midia_coberta valores True ou False mediante a desigualdade apresentada
 
     # so preenche com 0 as linhas do periodo coberto
-    coberto = g['midia_coberta']
+    coberto = g['midia_coberta'] # também máscara de True ou False
     g.loc[coberto, COLS_MIDIA] = g.loc[coberto, COLS_MIDIA].fillna(0)
     return g
 
@@ -135,15 +137,15 @@ def marcar_eventos(g):
     receita = g['receita_aprovada']
 
     # receita dos dias anteriores (shift tira o proprio dia da conta)
-    receita_ontem = receita.shift(1)
+    receita_ontem = receita.shift(1) # joga a receita uma linha atrás, para calcular a mediana a partir do dia atual
 
     # mediana dos 28 dias anteriores; com menos de 7 dias de historico fica NaN
     referencia = receita_ontem.rolling(JANELA_EVENTO, min_periods=7).median()
 
-    g['evento'] = receita > LIMIAR_EVENTO * referencia
+    g['evento'] = receita > LIMIAR_EVENTO * referencia # Registra os picos (detecção de outliers) sem precisar os deletar. Usei 3x aleatoriamente, vale seguir nela nessa v1
 
     # dia sem pedido da 0/0 = NaN, o que esta certo (nao existe ticket)
-    g['ticket'] = receita / g['pedidos_aprovados']
+    g['ticket'] = receita / g['pedidos_aprovados'] # ticket médio por dia
     return g
 
 
