@@ -10,7 +10,7 @@ fechamento previsto = receita realizada até ontem + Σ previsão de cada dia qu
 
 Ou seja, quanto mais o mês avança, mais a previsão se apoia no que já aconteceu e menos no modelo.
 
-> 🚧 **Projeto em construção.** Estrutura, ingestão e limpeza prontas; features e modelos em andamento (veja o [roadmap](#-roadmap)).
+> 🚧 **Projeto em construção.** Estrutura, ingestão, limpeza e features prontas; modelos em andamento (veja o [roadmap](#-roadmap)).
 
 > 🔒 **Este repositório contém apenas dados sintéticos**, gerados aleatoriamente. Nenhum dado real de loja, cliente ou pedido é versionado aqui.
 
@@ -93,6 +93,32 @@ Para rodar: `.venv/bin/python src/forecast/limpeza.py`. No fim ele imprime um re
 
 **Primeiro achado:** na loja mais nova, a maioria dos dias marcados como evento caiu nas primeiras semanas de operação. Com a loja vendendo quase nada, a mediana dos 28 dias anteriores fica perto de zero e qualquer venda passa do limite. Ou seja, a regra de outlier está detectando a **fase de lançamento**, que tem um comportamento diferente do regime normal. Isso vira uma hipótese a testar na modelagem: treinar com e sem esse primeiro período.
 
+### Etapa 3: features (`src/forecast/features.py`)
+
+O nowcasting prevê **todos os dias que faltam no mês**, não só o dia seguinte. Por isso a base não tem uma linha por dia, e sim uma linha por par **(dia de corte, dia alvo)**:
+
+```
+cliente | data_corte | data_alvo | horizonte | níveis até o corte | calendário do alvo | alvo
+```
+
+Um corte em 05/12 gera 26 linhas (alvos de 06/12 a 31/12, horizontes 1 a 26). Assim a mesma feature é válida em qualquer ponto do mês: "receita de ontem" no dia 5 é a receita do dia 4, nunca a do dia 24.
+
+| Grupo | Features | De quando |
+|---|---|---|
+| Nível | `receita_ontem`, `media_7d`, `media_28d`, `midia_7d` | até o dia de corte |
+| Horizonte | `horizonte` (1 a 31) | distância entre corte e alvo |
+| Calendário | `dia_semana`, `dia_mes`, `mes`, `dias_ate_fim_mes`, `semana_black`, `dias_ate_natal`, `feriado` | do dia alvo (conhecido com antecedência) |
+| Sazonalidade anual | `receita_ano_passado` (média 7d, 364 dias antes do alvo) | sempre conhecida |
+
+Decisões:
+
+- **Sem variável do próprio dia previsto:** a mídia do dia alvo não entra, porque no momento da previsão ainda não se sabe quanto vai ser gasto.
+- **Contrato anti-leakage:** `validar_base` para o pipeline se algum alvo estiver no dia do corte ou antes, se o horizonte não bater com as datas ou se faltar alvo num dia que já aconteceu.
+- **Baseline de graça:** repetir a `media_7d` para todos os dias que faltam é a regra mais comum de projeção de mês. Ela já é uma coluna da base, então todo modelo é comparado contra ela.
+- **Modelo direto, não recursivo:** prever amanhã e realimentar a previsão como lag acumula erro; o horizonte como feature deixa o modelo aprender sozinho quanto o nível recente vale para dias mais distantes.
+
+Para rodar: `.venv/bin/python src/forecast/features.py`.
+
 ---
 
 ## 🗂️ Estrutura
@@ -143,7 +169,7 @@ cp .env.example .env
 - [x] **Etapa 0** — Estrutura, ambiente e proteção de dados
 - [x] **Etapa 1** — Ingestão: fonte → `data/raw` (Parquet, agregado por dia, idempotente; o conector da fonte real é local e não é versionado)
 - [x] **Etapa 2** — Limpeza: calendário contínuo, zero × desconhecido, outliers marcados, contratos de dados
-- [ ] **Etapa 3** — Features: lags, médias móveis, calendário, datas comerciais
+- [x] **Etapa 3** — Features: pares (corte, alvo), níveis até o corte, calendário do alvo, baseline média 7d
 - [ ] **Etapa 4** — Validação walk-forward
 - [ ] **Etapa 5** — Modelos: baselines, SARIMA, árvores, Stacked LSTM
 - [ ] **Etapa 6** — Avaliação: métricas diárias e erro do fechamento do mês
