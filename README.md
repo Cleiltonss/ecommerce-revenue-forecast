@@ -119,6 +119,25 @@ Decisões:
 
 Para rodar: `.venv/bin/python src/forecast/features.py`.
 
+### Etapa 4: validação walk-forward (`src/forecast/validacao.py`)
+
+Sortear linhas para o teste deixaria dias futuros no treino e o erro sairia otimista. A validação simula o uso real: treina só com o que se sabia até o fim de um mês, testa no mês seguinte e anda um mês. Cada repetição é um fold.
+
+```
+fold de mar/2026:
+  treino = linhas com data_alvo <= 28/02/2026   (as duas lojas)
+  teste  = linhas com data_alvo em março        (só a loja alvo)
+```
+
+Decisões:
+
+- **Filtro do treino pela `data_alvo`, não pela `data_corte`:** o corte de 28/02 prevê março inteiro. Filtrando pela data de corte, a receita de março entraria no treino do fold de março.
+- **Um modelo por mês:** o treino congela no último dia do mês anterior. Os cortes dentro do mês de teste usam os dados reais até o corte, como seria na vida real.
+- **13 folds, de nov/2025 a nov/2026:** antes disso a loja alvo tem pouco histórico. Testar todos os meses dá um erro médio confiável, e nov/dez de 2025 ficam como ensaio do dezembro a prever.
+- **Contrato:** `validar_folds` para o pipeline se algum fold tiver treino ou teste vazio, se o treino tiver alvo depois do fim do treino ou se uma linha aparecer nos dois lados.
+
+Para rodar: `.venv/bin/python src/forecast/validacao.py`.
+
 ---
 
 ## 🗂️ Estrutura
@@ -170,7 +189,7 @@ cp .env.example .env
 - [x] **Etapa 1** — Ingestão: fonte → `data/raw` (Parquet, agregado por dia, idempotente; o conector da fonte real é local e não é versionado)
 - [x] **Etapa 2** — Limpeza: calendário contínuo, zero × desconhecido, outliers marcados, contratos de dados
 - [x] **Etapa 3** — Features: pares (corte, alvo), níveis até o corte, calendário do alvo, baseline média 7d
-- [ ] **Etapa 4** — Validação walk-forward
+- [x] **Etapa 4** — Validação walk-forward: um fold por mês, treino congelado no fim do mês anterior
 - [ ] **Etapa 5** — Modelos: baselines, SARIMA, árvores, Stacked LSTM
 - [ ] **Etapa 6** — Avaliação: métricas diárias e erro do fechamento do mês
 - [ ] **Etapa 7** — Ablação e interpretação (SHAP)
