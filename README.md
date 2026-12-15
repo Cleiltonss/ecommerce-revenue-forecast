@@ -138,6 +138,36 @@ Decisões:
 
 Para rodar: `.venv/bin/python src/forecast/validacao.py`.
 
+### Etapa 5: modelos (`src/forecast/modelos.py`)
+
+Para cada fold da Etapa 4, o modelo treina só com o passado, prevê todos os dias do mês de teste e soma tudo no fechamento:
+
+```
+fechamento previsto = receita real até o corte + soma das previsões dos dias que faltam
+```
+
+| Modelo | Como prevê |
+|---|---|
+| `baseline_7d` | repete a média dos últimos 7 dias para todos os dias que faltam |
+| `xgboost` | prevê a razão `alvo / media_7d` e multiplica de volta pela `media_7d` |
+
+**Por que XGBoost na v1:** funciona bem em dado de tabela, aceita valor vazio sem preenchimento (as features do ano anterior ficam vazias em boa parte da base), treina rápido e é um dos modelos do artigo de referência. A v1 usa só ele, para entender bem um modelo antes de comparar vários.
+
+**Como funciona:** gradient boosting, ou seja, muitas árvores de decisão pequenas feitas em sequência. Cada árvore tenta corrigir o erro que as anteriores ainda deixam, e a previsão final é a soma de todas.
+
+Decisões:
+
+- **Alvo relativo:** árvore não extrapola, nunca prevê acima do maior valor que viu no treino, e as lojas têm escalas bem diferentes. Prevendo a razão, as duas ficam na mesma escala. Como a baseline é a própria `media_7d`, razão 1 é a baseline: o modelo aprende só a correção (dia da semana, fim de mês, Black Friday).
+- **Por que `media_7d` e não `media_28d` no denominador:** a primeira versão dividia pela `media_28d` e perdia da baseline em todos os cortes. No fim de novembro e em dezembro essa média ainda carrega a Black Friday, o nível fica inflado e a previsão vai muito para cima.
+- **Sem tuning:** parâmetros fixos, iguais em todos os folds.
+- **Métrica de negócio:** erro % do fechamento do mês com o corte no último dia do mês anterior e nos dias 5, 10, 15, 20 e 25. Também imprime o MAE diário por fold.
+
+**Resultado da v1 (13 folds):** o XGBoost **não bate a baseline**. Ele só chega perto quando o corte é o último dia do mês anterior, com o mês inteiro ainda por prever. Do dia 5 em diante, a média dos últimos 7 dias erra menos o fechamento. O resultado também oscila com a semente aleatória do modelo (no dia 0, de 28% a 34% de erro médio com 5 sementes), o que mostra que 13 meses e 2 lojas ainda são pouco para separar modelos parecidos. Uma ressalva: o denominador foi escolhido depois de ver o erro nesses mesmos folds, então o resultado do modelo está levemente otimista.
+
+Próximos passos: escolher denominador e parâmetros num período de validação separado, treinar com mais lojas e testar combinar o modelo no começo do mês com a baseline no fim.
+
+Para rodar: `.venv/bin/python src/forecast/modelos.py`. Os resultados por fold vão para `reports/` (local).
+
 ---
 
 ## 🗂️ Estrutura
@@ -190,7 +220,8 @@ cp .env.example .env
 - [x] **Etapa 2** — Limpeza: calendário contínuo, zero × desconhecido, outliers marcados, contratos de dados
 - [x] **Etapa 3** — Features: pares (corte, alvo), níveis até o corte, calendário do alvo, baseline média 7d
 - [x] **Etapa 4** — Validação walk-forward: um fold por mês, treino congelado no fim do mês anterior
-- [ ] **Etapa 5** — Modelos: baselines, SARIMA, árvores, Stacked LSTM
+- [x] **Etapa 5 (v1)** — Modelos: baseline média 7d × XGBoost com alvo relativo, erro do fechamento por dia de corte
+- [ ] **Etapa 5 (v2)** — Mais modelos: SARIMA, Random Forest, LightGBM, CatBoost, Stacked LSTM
 - [ ] **Etapa 6** — Avaliação: métricas diárias e erro do fechamento do mês
 - [ ] **Etapa 7** — Ablação e interpretação (SHAP)
 - [ ] **Etapa 8** — Gerador de dados sintéticos e pipeline de ponta a ponta sobre ele
