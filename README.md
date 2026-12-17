@@ -8,7 +8,7 @@ fechamento previsto = receita realizada até ontem + soma da previsão de cada d
 
 Quanto mais o mês avança, mais a previsão se apoia no que já aconteceu e menos no modelo.
 
-> **Projeto em construção.** Limpeza, features, validação e modelo prontos. Veja o [roadmap](#roadmap).
+> **v1 encerrada.** Limpeza, features, validação, modelo e avaliação prontos. Veja o [roadmap](#roadmap).
 >
 > **Nenhum dado real de loja, cliente ou pedido é versionado aqui.**
 
@@ -82,6 +82,20 @@ Simula o uso real: treina com tudo que se sabia até o fim de um mês e testa no
 
 **Resultado:** o XGBoost **não bate a baseline**. Ele só chega perto quando o mês inteiro ainda está por prever; do dia 5 em diante, a média dos últimos 7 dias erra menos. O resultado também oscila com a semente aleatória do modelo, sinal de que 2 lojas e 13 meses ainda são pouco para separar os dois. Próximos passos: mais lojas no treino, escolher parâmetros num período de validação separado e usar o modelo só no começo do mês.
 
+### Etapa 6: teste no mês corrente (`src/forecast/simulacao_mes.py`)
+
+Dezembro/2026 ainda não terminou, mas a primeira metade já aconteceu. Para cada dia de corte, de 30/11 a 14/12, o modelo é retreinado só com o que se sabia naquele dia, prevê o acumulado até o último dia conhecido (15/12) e o resultado é comparado com o real.
+
+| Corte | Erro baseline | Erro XGBoost |
+|---|---|---|
+| 30/11 (dia 0) | +142% | +52% |
+| 05/12 | +47% | +12% |
+| 10/12 | +8% | +8% |
+| 14/12 | +1% | 0% |
+| **Média dos 15 cortes** | **50%** | **21%** |
+
+Aqui o XGBoost ganha com folga. A Black Friday caiu em 27/11, então no começo de dezembro a média dos últimos 7 dias ainda carrega o pico e a baseline projeta o mês como se a Black Friday continuasse. O modelo já tem no treino um dezembro pós-Black Friday (o de 2025) e aprendeu que a venda cai. Em dezembro/2025, sem esse exemplo, ele errou tanto quanto a baseline. É um mês só, então isso mostra onde o modelo agrega, não que ele seja melhor em geral.
+
 Para rodar cada etapa, da raiz do projeto: `.venv/bin/python src/forecast/<arquivo>.py`.
 
 ---
@@ -124,9 +138,9 @@ cp .env.example .env
 - [x] **Etapa 3** — Features: pares (corte, alvo), níveis até o corte, calendário do alvo, baseline média 7d
 - [x] **Etapa 4** — Validação walk-forward: um fold por mês, treino congelado no fim do mês anterior
 - [x] **Etapa 5** — Modelo: baseline média 7d × XGBoost com alvo relativo, erro do fechamento por dia de corte
-- [ ] **Etapa 6** — Avaliação: métricas diárias e erro do fechamento do mês
-- [ ] **Etapa 7** — Ablação e interpretação (SHAP)
-- [ ] **Etapa 8** — Gerador de dados sintéticos e pipeline de ponta a ponta sobre ele
+- [x] **Etapa 6** — Avaliação: erro do fechamento por dia de corte no walk-forward e teste no mês corrente
+
+Próximos passos (fora da v1): mais lojas no treino, escolha de parâmetros num período de validação separado, usar o modelo no começo do mês e a baseline no fim, ablação e SHAP, dados sintéticos para rodar o pipeline publicamente.
 
 ---
 
