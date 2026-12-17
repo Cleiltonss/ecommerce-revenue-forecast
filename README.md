@@ -96,6 +96,8 @@ Dezembro/2026 ainda não terminou, mas a primeira metade já aconteceu. Para cad
 
 Aqui o XGBoost ganha com folga. A Black Friday caiu em 27/11, então no começo de dezembro a média dos últimos 7 dias ainda carrega o pico e a baseline projeta o mês como se a Black Friday continuasse. O modelo já tem no treino um dezembro pós-Black Friday (o de 2025) e aprendeu que a venda cai. Em dezembro/2025, sem esse exemplo, ele errou tanto quanto a baseline. É um mês só, então isso mostra onde o modelo agrega, não que ele seja melhor em geral.
 
+O gráfico com os dois resultados (backtest e mês corrente, só em %) sai de `src/forecast/resultados.py`, em `reports/resultados.png`.
+
 Para rodar cada etapa, da raiz do projeto: `.venv/bin/python src/forecast/<arquivo>.py`.
 
 ---
